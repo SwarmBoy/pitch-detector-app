@@ -1,0 +1,81 @@
+.pitch-detector-container {
+  min-height: 100vh;
+  background: linear-gradient(to bottom right, #111827, #1e3a8a, #111827);
+  color: white;
+  padding: 2rem;
+}
+
+.pitch-detector-content {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.pitch-detector-title {
+  font-size: 3rem;
+  font-weight: bold;
+  text-align: center;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(to right, #60a5fa, #a78bfa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.pitch-detector-subtitle {
+  text-align: center;
+  color: #9ca3af;
+  margin-bottom: 2rem;
+}
+
+.control-button-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 2rem;
+}
+
+.control-button {
+  padding: 1rem 2rem;
+  border-radius: 9999px;
+  font-weight: bold;
+  font-size: 1.125rem;
+  transition: all 0.3s;
+  transform: scale(1);
+  border: none;
+  cursor: pointer;
+}
+
+.control-button:hover {
+  transform: scale(1.05);
+}
+
+.start-button {
+  background-color: #3b82f6;
+  box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.5);
+}
+
+.start-button:hover {
+  background-color: #2563eb;
+}
+
+.stop-button {
+  background-color: #ef4444;
+  box-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.5);
+}
+
+.stop-button:hover {
+  background-color: #dc2626;
+}
+
+.instructions {
+  text-align: center;
+  color: #9ca3af;
+  margin-top: 2rem;
+}
+
+.instruction-text {
+  font-size: 1.25rem;
+}
+
+.instruction-subtext {
+  margin-top: 0.5rem;
+}
