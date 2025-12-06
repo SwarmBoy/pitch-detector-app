@@ -70,24 +70,38 @@ const App = () => {
     if (!micMode) {
       // Start microphone
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        micStreamRef.current = stream;
+        console.log('🎤 Requesting microphone access...');
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+        console.log('✅ Microphone access granted!', stream);
+        console.log('Audio tracks:', stream.getAudioTracks());
 
         const audioContext = new (window.AudioContext || window.webkitAudioContext)();
         audioContextRef.current = audioContext;
+        console.log('🔊 Audio context created, sample rate:', audioContext.sampleRate);
 
         const analyser = audioContext.createAnalyser();
-        analyser.fftSize = 4096; // Increased for better low-frequency detection
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.8;
         analyserRef.current = analyser;
+        console.log('📊 Analyser created, FFT size:', analyser.fftSize);
 
-        const source = audioContext.createMediaStreamSource(stream);
-        source.connect(analyser);
+        const microphone = audioContext.createMediaStreamSource(stream);
+        micStreamRef.current = microphone;
+        microphone.connect(analyser);
+        console.log('🔌 Microphone connected to analyser');
 
         setMicMode(true);
         setStatus('Microphone active - listening for pitch');
+        console.log('🎵 Starting pitch detection...');
         detectPitch();
       } catch (error) {
-        console.error('Error accessing microphone:', error);
+        console.error('❌ Error accessing microphone:', error);
         setStatus('Microphone access denied: ' + error.message);
       }
     } else {
@@ -95,8 +109,8 @@ const App = () => {
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
       }
-      if (micStreamRef.current) {
-        micStreamRef.current.getTracks().forEach(track => track.stop());
+      if (micStreamRef.current && micStreamRef.current.mediaStream) {
+        micStreamRef.current.mediaStream.getTracks().forEach(track => track.stop());
       }
       if (audioContextRef.current) {
         audioContextRef.current.close();
@@ -104,6 +118,7 @@ const App = () => {
       setMicMode(false);
       setCurrentNote(null);
       setFrequency(0);
+      setVolume(0);
       setStatus(isConnected ? 'Connected to ESP32' : 'Not connected');
     }
   };
@@ -132,31 +147,44 @@ const App = () => {
 
   // Function to detect pitch from microphone
   const detectPitch = () => {
-    if (!analyserRef.current || !micMode) return;
+    if (!analyserRef.current) {
+      console.log('detectPitch called but analyser is not available');
+      return;
+    }
 
     const bufferLength = analyserRef.current.fftSize;
     const buffer = new Float32Array(bufferLength);
     analyserRef.current.getFloatTimeDomainData(buffer);
 
-    // Calculate RMS volume for debugging
+    // Calculate RMS volume
     let sum = 0;
     for (let i = 0; i < bufferLength; i++) {
       sum += buffer[i] * buffer[i];
     }
     const rms = Math.sqrt(sum / bufferLength);
-    const volumePercent = Math.min(100, Math.round(rms * 1000)); // Scale for display
+    const volumePercent = Math.min(100, Math.floor(rms * 500));
     setVolume(volumePercent);
+
+    // Log volume continuously (throttled)
+    if (Math.random() < 0.1) { // Log roughly every 10 frames
+      console.log(`🎤 RMS: ${rms.toFixed(4)}, Volume: ${volumePercent}%, Buffer has data: ${buffer.some(v => v !== 0)}`);
+    }
 
     const sampleRate = audioContextRef.current.sampleRate;
     const detectedFreq = autoCorrelate(buffer, sampleRate);
 
-    // Debug: log detected frequency even if no note
-    if (detectedFreq !== -1 && detectedFreq < 20000) {
-      console.log(`Detected frequency: ${Math.round(detectedFreq)} Hz, RMS: ${rms.toFixed(4)}, Volume: ${volumePercent}%`);
+    // Log what autocorrelate returned
+    if (detectedFreq !== -1) {
+      console.log(`📊 AutoCorrelate returned: ${detectedFreq.toFixed(2)} Hz, RMS: ${rms.toFixed(4)}`);
     }
 
-    if (detectedFreq !== -1) {
+    // Only process if we have good volume and frequency
+    if (detectedFreq > 0 && rms > 0.01) {
+      console.log(`✅ PASSED threshold check - Freq: ${Math.round(detectedFreq)} Hz, RMS: ${rms.toFixed(4)}, Volume: ${volumePercent}%`);
+
       const note = frequencyToNote(detectedFreq);
+      console.log(`🎵 frequencyToNote returned:`, note);
+
       if (note) {
         setCurrentNote(note);
         setFrequency(Math.round(detectedFreq));
@@ -217,8 +245,12 @@ const App = () => {
         }
 
         // Log the recognized note
-        console.log(`Note: ${note.name}${note.octave}, Frequency: ${Math.round(detectedFreq)} Hz, Cents: ${cents}`);
+        console.log(`🎼 FINAL NOTE: ${note.name}${note.octave}, Frequency: ${Math.round(detectedFreq)} Hz, Cents: ${cents}, RGB: (${finalRgb.r}, ${finalRgb.g}, ${finalRgb.b})`);
+      } else {
+        console.log(`❌ frequencyToNote returned null for frequency: ${detectedFreq}`);
       }
+    } else if (detectedFreq > 0) {
+      console.log(`⚠️ Freq detected but below RMS threshold - Freq: ${detectedFreq.toFixed(2)} Hz, RMS: ${rms.toFixed(4)} (need > 0.01)`);
     }
 
     animationFrameRef.current = requestAnimationFrame(detectPitch);

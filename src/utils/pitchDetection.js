@@ -9,8 +9,8 @@ export const autoCorrelate = (buffer, sampleRate) => {
   }
   rms = Math.sqrt(rms / SIZE);
 
-  // Lowered threshold for better sensitivity (even more sensitive for singing)
-  if (rms < 0.001) return -1;
+  // Match the threshold from working code
+  if (rms < 0.01) return -1;
 
   let r1 = 0, r2 = SIZE - 1, thres = 0.2;
   for (let i = 0; i < SIZE / 2; i++) {
